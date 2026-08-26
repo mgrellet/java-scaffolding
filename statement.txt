@@ -1,0 +1,14 @@
+Step 1:
+
+Proyecto Spring Boot + Java desde cero (java-scaffolding)
+Módulo users con controller, service y repository
+CRUD:
+GET /users — todos
+GET /users/{id} — uno
+POST /users — crear
+PUT /users/{id} — actualizar completo
+DELETE /users/{id} — borrar
+Swagger con DTOs y try-out (localhost:8080/swagger-ui.html)
+PostgreSQL local con Docker Compose + Spring Data JPA
+Persistencia verificada en Swagger y en la base (DBeaver): create, list, get, update, delete
+
