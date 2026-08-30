@@ -6,9 +6,12 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 import com.user.dto.CreateUserDto;
+import com.user.dto.PokemonDto;
 import com.user.dto.UpdateUserDto;
 import com.user.dto.UserDto;
+import com.user.entity.Pokemon;
 import com.user.entity.User;
+import com.user.mapper.PokemonMapper;
 import com.user.mapper.UserMapper;
 import com.user.repository.UserRepository;
 import com.user.exceptions.UserNotFoundException;
@@ -17,9 +20,11 @@ import com.user.exceptions.UserNotFoundException;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final PokemonClient pokemonClient;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(UserRepository userRepository, PokemonClient pokemonClient) {
         this.userRepository = userRepository;
+        this.pokemonClient = pokemonClient;
     }
 
     @Override
@@ -40,7 +45,10 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserDto createUser(CreateUserDto userDto) {
-        User user = UserMapper.toEntity(userDto);
+
+        List<PokemonDto> pokemonDtos = userDto.pokemonIds().stream().map(pokemonClient::getPokemonById).toList();
+
+        User user = UserMapper.toEntity(userDto, pokemonDtos);
         return UserMapper.toDto(userRepository.save(user));
     }
 
@@ -49,6 +57,16 @@ public class UserServiceImpl implements UserService {
         User existingUser = userRepository.findById(id).orElse(null);
         if(Objects.isNull(existingUser)) {
             throw new UserNotFoundException("User not found with id: " + id);
+        }
+
+        if(userDto.pokemonIds().isEmpty() || Objects.isNull(userDto.pokemonIds())){
+            existingUser.getPokemons().clear();
+        }else{
+            List<PokemonDto> pokemonDtos = userDto.pokemonIds().stream().map(pokemonClient::getPokemonById).toList();
+            pokemonDtos.forEach(pokemonDto -> {
+                Pokemon pokemon = PokemonMapper.toEntity(pokemonDto);
+                existingUser.addPokemon(pokemon);
+            });
         }
 
         existingUser.setFirstName(userDto.firstName());
