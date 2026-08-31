@@ -37,7 +37,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserDto getUserById(Long id) {
         User user = userRepository.findById(id).orElse(null);
-        if(Objects.isNull(user)) {
+        if (Objects.isNull(user)) {
             throw new UserNotFoundException("User not found with id: " + id);
         }
         return UserMapper.toDto(user);
@@ -55,13 +55,14 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserDto updateUser(Long id, UpdateUserDto userDto) {
         User existingUser = userRepository.findById(id).orElse(null);
-        if(Objects.isNull(existingUser)) {
+        if (Objects.isNull(existingUser)) {
             throw new UserNotFoundException("User not found with id: " + id);
         }
 
-        if(userDto.pokemonIds().isEmpty() || Objects.isNull(userDto.pokemonIds())){
+        if (userDto.pokemonIds().isEmpty() || Objects.isNull(userDto.pokemonIds())) {
             existingUser.getPokemons().clear();
-        }else{
+        } else {
+            existingUser.getPokemons().clear();
             List<PokemonDto> pokemonDtos = userDto.pokemonIds().stream().map(pokemonClient::getPokemonById).toList();
             pokemonDtos.forEach(pokemonDto -> {
                 Pokemon pokemon = PokemonMapper.toEntity(pokemonDto);
@@ -80,7 +81,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void deleteUser(Long id) {
         User existingUser = userRepository.findById(id).orElse(null);
-        if(Objects.isNull(existingUser)) {
+        if (Objects.isNull(existingUser)) {
             throw new UserNotFoundException("User not found with id: " + id);
         }
         userRepository.delete(existingUser);
