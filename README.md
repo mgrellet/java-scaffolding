@@ -105,6 +105,23 @@ Integration tests need Docker running: they start a throwaway Postgres with [Tes
 
 CI runs `./mvnw verify` on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
 
+## Docker
+
+```bash
+# Postgres only (default)
+docker compose up -d --wait
+
+# Postgres + the app, built from the Dockerfile
+docker compose --profile app up --build
+```
+
+The image is a multi-stage build (JDK to build, JRE to run), uses layered jars for better caching and runs as a non-root user. It defaults to the `prod` profile (Swagger off); override with `SPRING_PROFILES_ACTIVE`. Pass `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` at runtime, e.g.:
+
+```bash
+docker build -t java-scaffolding .
+docker run -p 8080:8080 -e DB_URL=jdbc:postgresql://host.docker.internal:5432/user java-scaffolding
+```
+
 ## Database migrations
 
 Schema changes are managed by [Flyway](https://flywaydb.org/). Migrations live in `src/main/resources/db/migration` and run on startup; Hibernate only validates the schema (`ddl-auto=validate`).
@@ -121,4 +138,3 @@ To change the schema, add a new file named `V<next number>__<description>.sql` (
 ## Roadmap
 
 - Password hashing (passwords are currently stored in plain text).
-- Dockerfile.
