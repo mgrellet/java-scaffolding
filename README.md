@@ -163,11 +163,20 @@ Schema changes are managed by [Flyway](https://flywaydb.org/). Migrations live i
 
 To change the schema, add a new file named `V<next number>__<description>.sql` (e.g. `V2__add_user_phone.sql`). Never edit a migration that has already been applied.
 
+## Code style
+
+Formatting is enforced with [Spotless](https://github.com/diffplug/spotless) (google-java-format, AOSP style: 4-space indent) and `.editorconfig` for editors.
+
+```bash
+./mvnw spotless:apply   # format the code
+./mvnw spotless:check   # verify only (also runs as part of ./mvnw verify, so CI fails on unformatted code)
+```
+
 ## Using it as a base for a new project
 
 1. Copy the repo and rename `groupId` / `artifactId` in `pom.xml`.
 2. Rename the `com.user` package and `UserApplication`.
-3. Replace `User` / `Pokemon` with your own entities; delete `PokemonClient` if you don't need an external API.
+3. Replace `User` / `Pokemon` with your own entities; keep `PokemonClient` as the reference for calling an external API (RestClient, timeouts, error mapping, WireMock tests), or delete it if you don't need one.
 4. Adjust `application.properties`, `docker-compose.yaml` and `OpenApiConfig`.
 
 ## Roadmap
