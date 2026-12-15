@@ -62,7 +62,7 @@ Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
 
 ## Project structure
 
-```
+```text
 src/main/java/com/user
 ├── config/       # OpenAPI, WebClient, CORS
 ├── controller/   # REST controllers + GlobalExceptionHandler
@@ -76,17 +76,20 @@ src/main/java/com/user
 
 ## Configuration
 
-File: `src/main/resources/application.properties`
+Config lives in `src/main/resources/`: `application.properties` (shared, driven by environment variables) plus one file per profile. The default profile is `dev`; select another with `SPRING_PROFILES_ACTIVE`.
 
-| Property | Default | Description |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `server.port` | `8080` | HTTP port |
-| `spring.datasource.url` | `jdbc:postgresql://localhost:5432/user` | Database connection |
-| `spring.datasource.username` / `password` | `postgres` / `postgres` | Credentials (development only) |
-| `spring.jpa.hibernate.ddl-auto` | `update` | Auto-generated schema (development only) |
-| `pokeapi.url` | `https://pokeapi.co/api/v2/pokemon/` | PokeAPI base URL |
+| `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (SQL logging, `ddl-auto=update`) or `prod` (no schema changes, Swagger off) |
+| `SERVER_PORT` | `8080` | HTTP port |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/user` | Database connection |
+| `DB_USERNAME` / `DB_PASSWORD` | `postgres` / `postgres` | Database credentials |
+| `POKEAPI_URL` | `https://pokeapi.co/api/v2/pokemon/` | PokeAPI base URL |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins |
 
-CORS is enabled for `http://localhost:5173` (see `CorsConfig`), intended for a Vite/React frontend.
+Copy `.env.example` to `.env` (git-ignored) to customise the Postgres container; `docker compose` reads it automatically. Spring Boot does not read `.env`, so export the variables or set them in your IDE run configuration.
+
+CORS defaults to `http://localhost:5173` (see `CorsConfig`), intended for a Vite/React frontend.
 
 ## Tests
 
@@ -106,7 +109,6 @@ CORS is enabled for `http://localhost:5173` (see `CorsConfig`), intended for a V
 ## Roadmap
 
 - Integration tests (MockMvc + Testcontainers, HTTP mock for PokeAPI).
-- `dev` / `test` / `prod` profiles and environment variables for secrets.
 - Flyway migrations instead of `ddl-auto=update`.
 - Password hashing (passwords are currently stored in plain text).
 - Dockerfile and CI.
