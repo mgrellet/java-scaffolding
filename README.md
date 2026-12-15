@@ -80,7 +80,7 @@ Config lives in `src/main/resources/`: `application.properties` (shared, driven 
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (SQL logging, `ddl-auto=update`) or `prod` (no schema changes, Swagger off) |
+| `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (SQL logging, debug logs) or `prod` (Swagger off, no SQL logging) |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/user` | Database connection |
 | `DB_USERNAME` / `DB_PASSWORD` | `postgres` / `postgres` | Database credentials |
@@ -99,6 +99,12 @@ CORS defaults to `http://localhost:5173` (see `CorsConfig`), intended for a Vite
 
 > Only a `contextLoads` test exists today, and it needs Postgres running. See "Roadmap".
 
+## Database migrations
+
+Schema changes are managed by [Flyway](https://flywaydb.org/). Migrations live in `src/main/resources/db/migration` and run on startup; Hibernate only validates the schema (`ddl-auto=validate`).
+
+To change the schema, add a new file named `V<next number>__<description>.sql` (e.g. `V2__add_user_phone.sql`). Never edit a migration that has already been applied.
+
 ## Using it as a base for a new project
 
 1. Copy the repo and rename `groupId` / `artifactId` in `pom.xml`.
@@ -109,6 +115,5 @@ CORS defaults to `http://localhost:5173` (see `CorsConfig`), intended for a Vite
 ## Roadmap
 
 - Integration tests (MockMvc + Testcontainers, HTTP mock for PokeAPI).
-- Flyway migrations instead of `ddl-auto=update`.
 - Password hashing (passwords are currently stored in plain text).
 - Dockerfile and CI.
