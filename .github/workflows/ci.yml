@@ -36,3 +36,42 @@ jobs:
           name: surefire-reports
           path: target/surefire-reports
           retention-days: 7
+
+  # Builds the image and runs it against a real Postgres, so problems that only
+  # show up in the packaged app with the prod profile are caught here.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: user
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d user"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t java-scaffolding:ci .
+
+      - name: Start app
+        run: >
+          docker run -d --name app --network host
+          -e DB_URL=jdbc:postgresql://localhost:5432/user
+          java-scaffolding:ci
+
+      - name: Smoke test
+        run: scripts/smoke-test.sh http://localhost:8080
+
+      - name: App logs
+        if: failure()
+        run: docker logs app
+

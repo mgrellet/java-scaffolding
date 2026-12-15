@@ -138,7 +138,10 @@ Integration tests need Docker running: they start a throwaway Postgres with [Tes
 - `support/IntegrationTestBase` boots the app, the container and WireMock, and cleans tables and stubs before each test. Stubs and test data live in the tests themselves.
 - `controller/UserControllerIntegrationTest` covers every endpoint, including validation, duplicate emails and PokeAPI failures.
 
-CI runs `./mvnw verify` on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
+CI (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request, with two jobs:
+
+- **build:** `./mvnw verify` (compile, tests and Spotless check).
+- **docker:** builds the image, starts it against a Postgres service and runs `scripts/smoke-test.sh`, which waits for `/actuator/health/readiness`, creates a user and lists users. It catches problems that only appear in the packaged app with the `prod` profile. You can run the same script locally against any running instance: `scripts/smoke-test.sh http://localhost:8080`.
 
 ## Docker
 
