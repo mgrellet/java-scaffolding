@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.user.dto.CreateUserDto;
@@ -23,10 +24,13 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PokemonClient pokemonClient;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, PokemonClient pokemonClient) {
+    public UserServiceImpl(UserRepository userRepository, PokemonClient pokemonClient,
+            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.pokemonClient = pokemonClient;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -54,6 +58,7 @@ public class UserServiceImpl implements UserService {
         List<PokemonDto> pokemonDtos = fetchPokemons(userDto.pokemonIds());
 
         User user = UserMapper.toEntity(userDto, pokemonDtos);
+        user.setPassword(passwordEncoder.encode(userDto.password()));
         return UserMapper.toDto(userRepository.save(user));
     }
 
@@ -75,6 +80,9 @@ public class UserServiceImpl implements UserService {
         existingUser.setFirstName(userDto.firstName());
         existingUser.setLastName(userDto.lastName());
         existingUser.setEmail(userDto.email());
+        if (userDto.password() != null) {
+            existingUser.setPassword(passwordEncoder.encode(userDto.password()));
+        }
 
         User updatedUser = userRepository.save(existingUser);
         return UserMapper.toDto(updatedUser);

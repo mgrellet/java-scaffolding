@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -26,6 +27,13 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private String storedPassword(long id) {
+        return jdbc.queryForObject("SELECT password FROM users WHERE id = ?", String.class, id);
+    }
 
     // Pokemon has no repository, so its rows are checked with plain SQL.
     @Autowired
@@ -244,6 +252,63 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---- passwords ----
+
+    @Test
+    void createStoresPasswordHashedAndNeverReturnsIt() throws Exception {
+        long id = createUser("a@example.com", null);
+
+        String stored = storedPassword(id);
+        assertThat(stored).isNotEqualTo("123456").startsWith("$2");
+        assertThat(passwordEncoder.matches("123456", stored)).isTrue();
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.password").doesNotExist());
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users"))
+                .andExpect(jsonPath("$[0].password").doesNotExist());
+    }
+
+    @Test
+    void updateWithPasswordReplacesTheHash() throws Exception {
+        long id = createUser("a@example.com", null);
+        String before = storedPassword(id);
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"654321\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        String after = storedPassword(id);
+        assertThat(after).isNotEqualTo(before);
+        assertThat(passwordEncoder.matches("654321", after)).isTrue();
+        assertThat(passwordEncoder.matches("123456", after)).isFalse();
+    }
+
+    @Test
+    void updateWithoutPasswordKeepsTheCurrentOne() throws Exception {
+        long id = createUser("a@example.com", null);
+        String before = storedPassword(id);
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Jane\",\"lastName\":\"Doe\",\"email\":\"a@example.com\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(storedPassword(id)).isEqualTo(before);
+    }
+
+    @Test
+    void updateWithTooShortPasswordReturns400() throws Exception {
+        long id = createUser("a@example.com", null);
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"123\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     // ---- DELETE /api/v1/users/{id} ----

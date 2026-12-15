@@ -49,6 +49,8 @@ curl -X POST http://localhost:8080/api/v1/users \
   -d '{"firstName":"John","lastName":"Doe","email":"john.doe@example.com","password":"123456","pokemonIds":[1,4,7]}'
 ```
 
+Passwords are hashed with BCrypt before being stored and are never returned by the API. On `PUT`, send `password` to change it or omit it to keep the current one (6-20 characters).
+
 Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
 
 | Status | Code | When |
@@ -137,4 +139,4 @@ To change the schema, add a new file named `V<next number>__<description>.sql` (
 
 ## Roadmap
 
-- Password hashing (passwords are currently stored in plain text).
+- Authentication (login + JWT) if the API needs to be protected.
