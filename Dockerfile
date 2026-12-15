@@ -28,4 +28,6 @@ COPY --from=build /workspace/extracted/application/ ./
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --start-period=40s --retries=3 \
+    CMD curl -fs http://localhost:8080/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]

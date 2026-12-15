@@ -62,6 +62,19 @@ Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
 | 502 | `EXTERNAL_SERVICE_ERROR` | PokeAPI failed or timed out |
 | 500 | `INTERNAL_SERVER_ERROR` | Anything unexpected (details are logged, not returned) |
 
+## Health and monitoring
+
+[Actuator](https://docs.spring.io/spring-boot/reference/actuator/) is enabled. Because there is no authentication yet, only safe endpoints are exposed:
+
+| Endpoint | Profiles | Purpose |
+| --- | --- | --- |
+| `/actuator/health` | all | Overall status (includes the database) |
+| `/actuator/health/liveness`, `/actuator/health/readiness` | all | Kubernetes-style probes; the Docker image's `HEALTHCHECK` uses readiness |
+| `/actuator/info` | all | Application info |
+| `/actuator/metrics` | `dev` only | JVM and HTTP metrics |
+
+Add more endpoints via `management.endpoints.web.exposure.include`, but protect them first.
+
 ## Project structure
 
 ```text
