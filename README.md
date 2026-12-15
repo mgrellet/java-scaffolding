@@ -103,6 +103,8 @@ Integration tests need Docker running: they start a throwaway Postgres with [Tes
 - `support/IntegrationTestBase` boots the app, the container and WireMock, and cleans tables and stubs before each test. Stubs and test data live in the tests themselves.
 - `controller/UserControllerIntegrationTest` covers every endpoint, including validation, duplicate emails and PokeAPI failures.
 
+CI runs `./mvnw verify` on every push to `main` and on every pull request (`.github/workflows/ci.yml`).
+
 ## Database migrations
 
 Schema changes are managed by [Flyway](https://flywaydb.org/). Migrations live in `src/main/resources/db/migration` and run on startup; Hibernate only validates the schema (`ddl-auto=validate`).
@@ -119,4 +121,4 @@ To change the schema, add a new file named `V<next number>__<description>.sql` (
 ## Roadmap
 
 - Password hashing (passwords are currently stored in plain text).
-- Dockerfile and CI.
+- Dockerfile.
