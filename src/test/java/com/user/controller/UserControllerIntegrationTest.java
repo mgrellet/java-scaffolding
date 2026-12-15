@@ -177,6 +177,26 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         assertThat(userRepository.count()).isZero();
     }
 
+    @Test
+    void malformedJsonReturns400() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content("{not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void unknownRouteReturns404NotServerError() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/nope"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unsupportedMethodReturns405() throws Exception {
+        mockMvc.perform(delete("/api/v1/users"))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
     // ---- PUT /api/v1/users/{id} ----
 
     @Test
