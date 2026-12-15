@@ -1,0 +1,230 @@
+package com.user.controller;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+import com.jayway.jsonpath.JsonPath;
+import com.user.repository.UserRepository;
+import com.user.support.IntegrationTestBase;
+
+class UserControllerIntegrationTest extends IntegrationTestBase {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    // Pokemon has no repository, so its rows are checked with plain SQL.
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    // ---- helpers (test data lives here, not in the base class) ----
+
+    private void stubPokemon(int id, String name) {
+        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/" + id)).willReturn(aResponse()
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":" + id + ",\"name\":\"" + name + "\",\"weight\":69}")));
+    }
+
+    private static String userJson(String email, String pokemonIds) {
+        return """
+                {"firstName":"John","lastName":"Doe","email":"%s","password":"123456"%s}
+                """.formatted(email, pokemonIds == null ? "" : ",\"pokemonIds\":" + pokemonIds);
+    }
+
+    private long createUser(String email, String pokemonIds) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson(email, pokemonIds)))
+                .andExpect(status().isCreated()).andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        return id.longValue();
+    }
+
+    // ---- GET /api/v1/users ----
+
+    @Test
+    void listReturnsAllUsers() throws Exception {
+        createUser("a@example.com", null);
+        createUser("b@example.com", null);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].email").value("a@example.com"))
+                .andExpect(jsonPath("$[1].email").value("b@example.com"));
+    }
+
+    // ---- GET /api/v1/users/{id} ----
+
+    @Test
+    void getByIdReturnsUserWithPokemonNamesFromMock() throws Exception {
+        stubPokemon(1, "bulbasaur");
+        stubPokemon(4, "charmander");
+        long id = createUser("a@example.com", "[1,4]");
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("a@example.com"))
+                .andExpect(jsonPath("$.pokemons.length()").value(2))
+                .andExpect(jsonPath("$.pokemons[?(@.id==1)].name").value("bulbasaur"))
+                .andExpect(jsonPath("$.pokemons[?(@.id==4)].name").value("charmander"));
+    }
+
+    @Test
+    void getByIdReturns404AndDoesNotCallPokeApi() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users/{id}", 999))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+
+        POKEAPI.verify(0, getRequestedFor(urlPathEqualTo("/api/v2/pokemon/999")));
+        assertThat(POKEAPI.getAllServeEvents()).isEmpty();
+    }
+
+    // ---- POST /api/v1/users ----
+
+    @Test
+    void createPersistsUserAndPokemons() throws Exception {
+        stubPokemon(25, "pikachu");
+
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[25]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.firstName").value("John"))
+                .andExpect(jsonPath("$.pokemons[0].name").value("pikachu"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        assertThat(userRepository.existsByEmail("a@example.com")).isTrue();
+        assertThat(jdbc.queryForObject("SELECT name FROM pokemons WHERE pokemon_id = 25", String.class))
+                .isEqualTo("pikachu");
+    }
+
+    @Test
+    void createWithoutPokemonIdsWorks() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pokemons.length()").value(0));
+    }
+
+    @Test
+    void createWithInvalidBodyReturns400() throws Exception {
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"\",\"lastName\":\"Doe\",\"email\":\"nope\",\"password\":\"1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void createWithDuplicateEmailReturns409() throws Exception {
+        createUser("a@example.com", null);
+
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", null)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+    }
+
+    @Test
+    void createWithUnknownPokemonReturns400AndPersistsNothing() throws Exception {
+        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/9999")).willReturn(aResponse().withStatus(404)));
+
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[9999]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("POKEMON_NOT_FOUND"));
+
+        assertThat(userRepository.count()).isZero();
+    }
+
+    @Test
+    void createReturns502WhenPokeApiFails() throws Exception {
+        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/1")).willReturn(aResponse().withStatus(500)));
+
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[1]")))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_ERROR"));
+    }
+
+    // ---- PUT /api/v1/users/{id} ----
+
+    @Test
+    void updateReplacesFieldsAndPokemons() throws Exception {
+        stubPokemon(1, "bulbasaur");
+        stubPokemon(7, "squirtle");
+        long id = createUser("a@example.com", "[1]");
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\",\"pokemonIds\":[7]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Jane"))
+                .andExpect(jsonPath("$.email").value("jane@example.com"))
+                .andExpect(jsonPath("$.pokemons.length()").value(1))
+                .andExpect(jsonPath("$.pokemons[0].name").value("squirtle"));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pokemons", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void updateKeepingOwnEmailIsAllowed() throws Exception {
+        long id = createUser("a@example.com", null);
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateWithAnotherUsersEmailReturns409() throws Exception {
+        createUser("a@example.com", null);
+        long id = createUser("b@example.com", null);
+
+        mockMvc.perform(put("/api/v1/users/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void updateUnknownUserReturns404() throws Exception {
+        mockMvc.perform(put("/api/v1/users/{id}", 999)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---- DELETE /api/v1/users/{id} ----
+
+    @Test
+    void deleteRemovesUserAndItsPokemons() throws Exception {
+        stubPokemon(1, "bulbasaur");
+        long id = createUser("a@example.com", "[1]");
+
+        mockMvc.perform(delete("/api/v1/users/{id}", id)).andExpect(status().isNoContent());
+
+        assertThat(userRepository.count()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pokemons", Integer.class)).isZero();
+    }
+
+    @Test
+    void deleteUnknownUserReturns404() throws Exception {
+        mockMvc.perform(delete("/api/v1/users/{id}", 999)).andExpect(status().isNotFound());
+    }
+}

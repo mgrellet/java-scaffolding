@@ -97,7 +97,10 @@ CORS defaults to `http://localhost:5173` (see `CorsConfig`), intended for a Vite
 ./mvnw test
 ```
 
-> Only a `contextLoads` test exists today, and it needs Postgres running. See "Roadmap".
+Integration tests need Docker running: they start a throwaway Postgres with [Testcontainers](https://testcontainers.com/) (database `user_test`, never the docker-compose one) and a [WireMock](https://wiremock.org/) server standing in for PokeAPI, so no test touches the real network. Flyway migrations run against that container, so the tests also validate them.
+
+- `support/IntegrationTestBase` boots the app, the container and WireMock, and cleans tables and stubs before each test. Stubs and test data live in the tests themselves.
+- `controller/UserControllerIntegrationTest` covers every endpoint, including validation, duplicate emails and PokeAPI failures.
 
 ## Database migrations
 
@@ -114,6 +117,5 @@ To change the schema, add a new file named `V<next number>__<description>.sql` (
 
 ## Roadmap
 
-- Integration tests (MockMvc + Testcontainers, HTTP mock for PokeAPI).
 - Password hashing (passwords are currently stored in plain text).
 - Dockerfile and CI.
