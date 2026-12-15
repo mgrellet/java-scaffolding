@@ -9,7 +9,7 @@ A starting point for quickly spinning up a REST service with **Spring Boot 4 + J
 | Language / build | Java 21, Maven (wrapper included) |
 | Framework | Spring Boot 4.1.1 (WebMVC, Data JPA) |
 | Database | PostgreSQL 15 (Docker Compose) |
-| HTTP client | WebClient (WebFlux) |
+| HTTP client | RestClient |
 | Documentation | springdoc-openapi (Swagger UI) |
 
 ## Requirements
@@ -64,7 +64,7 @@ Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
 
 ```text
 src/main/java/com/user
-├── config/       # OpenAPI, WebClient, CORS
+├── config/       # OpenAPI, RestClient, CORS
 ├── controller/   # REST controllers + GlobalExceptionHandler
 ├── dto/          # Request/response records (with validation)
 ├── entity/       # JPA entities (User, Pokemon)
@@ -84,6 +84,7 @@ Config lives in `src/main/resources/`: `application.properties` (shared, driven 
 | `SERVER_PORT` | `8080` | HTTP port |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/user` | Database connection |
 | `DB_USERNAME` / `DB_PASSWORD` | `postgres` / `postgres` | Database credentials |
+| `HTTP_CLIENT_CONNECT_TIMEOUT` / `HTTP_CLIENT_READ_TIMEOUT` | `2s` / `5s` | Timeouts for outgoing HTTP calls |
 | `POKEAPI_URL` | `https://pokeapi.co/api/v2/pokemon/` | PokeAPI base URL |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins |
 
