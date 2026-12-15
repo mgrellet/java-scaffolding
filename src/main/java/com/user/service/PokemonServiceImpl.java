@@ -1,19 +1,25 @@
 package com.user.service;
 
+import java.time.Duration;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import com.user.dto.PokemonDto;
+import com.user.exceptions.ExternalServiceException;
+import com.user.exceptions.PokemonNotFoundException;
 
 @Service
 public class PokemonServiceImpl implements PokemonClient {
 
+    private static final Duration TIMEOUT = Duration.ofSeconds(5);
+
     private final WebClient webClient;
 
     @Value("${pokeapi.url}")
-    private String POKEMON_API_URL;
+    private String pokemonApiUrl;
 
     public PokemonServiceImpl(WebClient webClient) {
         this.webClient = webClient;
@@ -30,12 +36,16 @@ public class PokemonServiceImpl implements PokemonClient {
     }
 
     private PokemonDto getPokemonFromApi(String param) {
-        return webClient.get()
-                .uri(POKEMON_API_URL + param)
-                .retrieve()
-                .bodyToMono(PokemonDto.class)
-                .block();
+        try {
+            return webClient.get()
+                    .uri(pokemonApiUrl + param)
+                    .retrieve()
+                    .bodyToMono(PokemonDto.class)
+                    .block(TIMEOUT);
+        } catch (WebClientResponseException.NotFound e) {
+            throw new PokemonNotFoundException("Pokemon not found: " + param);
+        } catch (RuntimeException e) {
+            throw new ExternalServiceException("PokeAPI unavailable", e);
+        }
     }
-
-
 }
