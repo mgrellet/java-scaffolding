@@ -11,6 +11,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import com.user.repository.UserRepository;
+import com.user.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -19,44 +22,50 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-import com.jayway.jsonpath.JsonPath;
-import com.user.repository.UserRepository;
-import com.user.support.IntegrationTestBase;
-
 class UserControllerIntegrationTest extends IntegrationTestBase {
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     private String storedPassword(long id) {
         return jdbc.queryForObject("SELECT password FROM users WHERE id = ?", String.class, id);
     }
 
     // Pokemon has no repository, so its rows are checked with plain SQL.
-    @Autowired
-    private JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
 
     // ---- helpers (test data lives here, not in the base class) ----
 
     private void stubPokemon(int id, String name) {
-        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/" + id)).willReturn(aResponse()
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"id\":" + id + ",\"name\":\"" + name + "\",\"weight\":69}")));
+        POKEAPI.stubFor(
+                get(urlPathEqualTo("/api/v2/pokemon/" + id))
+                        .willReturn(
+                                aResponse()
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                "{\"id\":"
+                                                        + id
+                                                        + ",\"name\":\""
+                                                        + name
+                                                        + "\",\"weight\":69}")));
     }
 
     private static String userJson(String email, String pokemonIds) {
         return """
-                {"firstName":"John","lastName":"Doe","email":"%s","password":"123456"%s}
-                """.formatted(email, pokemonIds == null ? "" : ",\"pokemonIds\":" + pokemonIds);
+        {"firstName":"John","lastName":"Doe","email":"%s","password":"123456"%s}
+        """
+                .formatted(email, pokemonIds == null ? "" : ",\"pokemonIds\":" + pokemonIds);
     }
 
     private long createUser(String email, String pokemonIds) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson(email, pokemonIds)))
-                .andExpect(status().isCreated()).andReturn();
+        MvcResult result =
+                mockMvc.perform(
+                                post("/api/v1/users")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(userJson(email, pokemonIds)))
+                        .andExpect(status().isCreated())
+                        .andReturn();
         Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
         return id.longValue();
     }
@@ -169,8 +178,10 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     void createPersistsUserAndPokemons() throws Exception {
         stubPokemon(25, "pikachu");
 
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[25]")))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", "[25]")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.firstName").value("John"))
@@ -178,23 +189,29 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         assertThat(userRepository.existsByEmail("a@example.com")).isTrue();
-        assertThat(jdbc.queryForObject("SELECT name FROM pokemons WHERE pokemon_id = 25", String.class))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT name FROM pokemons WHERE pokemon_id = 25", String.class))
                 .isEqualTo("pikachu");
     }
 
     @Test
     void createWithoutPokemonIdsWorks() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", null)))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", null)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.pokemons.length()").value(0));
     }
 
     @Test
     void createWithInvalidBodyReturns400() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"\",\"lastName\":\"Doe\",\"email\":\"nope\",\"password\":\"1\"}"))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"\",\"lastName\":\"Doe\",\"email\":\"nope\",\"password\":\"1\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
@@ -203,18 +220,24 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     void createWithDuplicateEmailReturns409() throws Exception {
         createUser("a@example.com", null);
 
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", null)))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", null)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
     }
 
     @Test
     void createWithUnknownPokemonReturns400AndPersistsNothing() throws Exception {
-        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/9999")).willReturn(aResponse().withStatus(404)));
+        POKEAPI.stubFor(
+                get(urlPathEqualTo("/api/v2/pokemon/9999"))
+                        .willReturn(aResponse().withStatus(404)));
 
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[9999]")))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", "[9999]")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("POKEMON_NOT_FOUND"));
 
@@ -223,10 +246,13 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createReturns502WhenPokeApiFails() throws Exception {
-        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/1")).willReturn(aResponse().withStatus(500)));
+        POKEAPI.stubFor(
+                get(urlPathEqualTo("/api/v2/pokemon/1")).willReturn(aResponse().withStatus(500)));
 
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[1]")))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", "[1]")))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_ERROR"));
     }
@@ -234,13 +260,18 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void createReturns502WhenPokeApiIsSlowerThanReadTimeout() throws Exception {
         // test profile sets spring.http.clients.read-timeout=500ms
-        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/1")).willReturn(aResponse()
-                .withFixedDelay(2000)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"id\":1,\"name\":\"bulbasaur\"}")));
+        POKEAPI.stubFor(
+                get(urlPathEqualTo("/api/v2/pokemon/1"))
+                        .willReturn(
+                                aResponse()
+                                        .withFixedDelay(2000)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody("{\"id\":1,\"name\":\"bulbasaur\"}")));
 
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[1]")))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(userJson("a@example.com", "[1]")))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_ERROR"));
 
@@ -249,8 +280,10 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void malformedJsonReturns400() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON).content("{not json"))
+        mockMvc.perform(
+                        post("/api/v1/users")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{not json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
@@ -263,8 +296,7 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void unsupportedMethodReturns405() throws Exception {
-        mockMvc.perform(delete("/api/v1/users"))
-                .andExpect(status().isMethodNotAllowed());
+        mockMvc.perform(delete("/api/v1/users")).andExpect(status().isMethodNotAllowed());
     }
 
     // ---- PUT /api/v1/users/{id} ----
@@ -275,25 +307,30 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         stubPokemon(7, "squirtle");
         long id = createUser("a@example.com", "[1]");
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\",\"pokemonIds\":[7]}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\",\"pokemonIds\":[7]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Jane"))
                 .andExpect(jsonPath("$.email").value("jane@example.com"))
                 .andExpect(jsonPath("$.pokemons.length()").value(1))
                 .andExpect(jsonPath("$.pokemons[0].name").value("squirtle"));
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pokemons", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pokemons", Integer.class))
+                .isEqualTo(1);
     }
 
     @Test
     void updateKeepingOwnEmailIsAllowed() throws Exception {
         long id = createUser("a@example.com", null);
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
                 .andExpect(status().isOk());
     }
 
@@ -302,17 +339,21 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         createUser("a@example.com", null);
         long id = createUser("b@example.com", null);
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"a@example.com\"}"))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void updateUnknownUserReturns404() throws Exception {
-        mockMvc.perform(put("/api/v1/users/{id}", 999)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", 999)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"Jane\",\"lastName\":\"Roe\",\"email\":\"jane@example.com\"}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -329,8 +370,10 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void sensitiveActuatorEndpointsAreNotExposed() throws Exception {
-        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/env")).andExpect(status().isNotFound());
-        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/beans")).andExpect(status().isNotFound());
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/env"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/beans"))
+                .andExpect(status().isNotFound());
     }
 
     // ---- passwords ----
@@ -355,9 +398,11 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         long id = createUser("a@example.com", null);
         String before = storedPassword(id);
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"654321\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"654321\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.password").doesNotExist());
 
@@ -372,9 +417,11 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
         long id = createUser("a@example.com", null);
         String before = storedPassword(id);
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Jane\",\"lastName\":\"Doe\",\"email\":\"a@example.com\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"Jane\",\"lastName\":\"Doe\",\"email\":\"a@example.com\"}"))
                 .andExpect(status().isOk());
 
         assertThat(storedPassword(id)).isEqualTo(before);
@@ -384,9 +431,11 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     void updateWithTooShortPasswordReturns400() throws Exception {
         long id = createUser("a@example.com", null);
 
-        mockMvc.perform(put("/api/v1/users/{id}", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"123\"}"))
+        mockMvc.perform(
+                        put("/api/v1/users/{id}", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"a@example.com\",\"password\":\"123\"}"))
                 .andExpect(status().isBadRequest());
     }
 

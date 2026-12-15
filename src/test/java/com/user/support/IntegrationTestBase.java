@@ -1,5 +1,7 @@
 package com.user.support;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,13 +14,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-
 /**
- * Boots the full app against a throwaway Postgres (Testcontainers) and a
- * WireMock server standing in for PokeAPI. Tables are truncated and WireMock
- * is reset before every test. Stubs and test data belong in the tests.
+ * Boots the full app against a throwaway Postgres (Testcontainers) and a WireMock server standing
+ * in for PokeAPI. Tables are truncated and WireMock is reset before every test. Stubs and test data
+ * belong in the tests.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -26,10 +25,11 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 public abstract class IntegrationTestBase {
 
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15")
-            .withDatabaseName("user_test");
+    static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer("postgres:15").withDatabaseName("user_test");
 
-    protected static final WireMockServer POKEAPI = new WireMockServer(WireMockConfiguration.options().dynamicPort());
+    protected static final WireMockServer POKEAPI =
+            new WireMockServer(WireMockConfiguration.options().dynamicPort());
 
     static {
         POSTGRES.start();
@@ -41,11 +41,9 @@ public abstract class IntegrationTestBase {
         registry.add("pokeapi.url", () -> POKEAPI.baseUrl() + "/api/v2/pokemon/");
     }
 
-    @Autowired
-    protected MockMvc mockMvc;
+    @Autowired protected MockMvc mockMvc;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void cleanState() {

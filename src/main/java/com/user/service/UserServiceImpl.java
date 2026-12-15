@@ -1,28 +1,26 @@
 package com.user.service;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-
-import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.user.dto.CreateUserDto;
 import com.user.dto.PageResponse;
 import com.user.dto.PokemonDto;
 import com.user.dto.UpdateUserDto;
 import com.user.dto.UserDto;
 import com.user.entity.User;
-import com.user.mapper.PokemonMapper;
-import com.user.mapper.UserMapper;
-import com.user.repository.UserRepository;
 import com.user.exceptions.EmailAlreadyExistsException;
 import com.user.exceptions.InvalidSortException;
 import com.user.exceptions.UserNotFoundException;
+import com.user.mapper.PokemonMapper;
+import com.user.mapper.UserMapper;
+import com.user.repository.UserRepository;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -31,24 +29,27 @@ public class UserServiceImpl implements UserService {
     private final PokemonClient pokemonClient;
     private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, PokemonClient pokemonClient,
+    public UserServiceImpl(
+            UserRepository userRepository,
+            PokemonClient pokemonClient,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.pokemonClient = pokemonClient;
         this.passwordEncoder = passwordEncoder;
     }
 
-    private static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "email");
-
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("id", "firstName", "lastName", "email");
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<UserDto> getAllUsers(Pageable pageable) {
-        pageable.getSort().forEach(order -> {
-            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
-                throw new InvalidSortException(order.getProperty());
-            }
-        });
+        pageable.getSort()
+                .forEach(order -> {
+                    if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                        throw new InvalidSortException(order.getProperty());
+                    }
+                });
         return PageResponse.from(userRepository.findAll(pageable).map(UserMapper::toDto));
     }
 
@@ -87,7 +88,8 @@ public class UserServiceImpl implements UserService {
 
         List<PokemonDto> pokemonDtos = fetchPokemons(userDto.pokemonIds());
         existingUser.getPokemons().clear();
-        pokemonDtos.forEach(pokemonDto -> existingUser.addPokemon(PokemonMapper.toEntity(pokemonDto)));
+        pokemonDtos.forEach(
+                pokemonDto -> existingUser.addPokemon(PokemonMapper.toEntity(pokemonDto)));
 
         existingUser.setFirstName(userDto.firstName());
         existingUser.setLastName(userDto.lastName());
@@ -114,10 +116,13 @@ public class UserServiceImpl implements UserService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        List<CompletableFuture<PokemonDto>> futures = ids.stream()
-                .distinct()
-                .map(id -> CompletableFuture.supplyAsync(() -> pokemonClient.getPokemonById(id)))
-                .toList();
+        List<CompletableFuture<PokemonDto>> futures =
+                ids.stream()
+                        .distinct()
+                        .map(id ->
+                                CompletableFuture.supplyAsync(
+                                        () -> pokemonClient.getPokemonById(id)))
+                        .toList();
         try {
             return futures.stream().map(CompletableFuture::join).toList();
         } catch (CompletionException e) {

@@ -1,8 +1,13 @@
 package com.user.controller;
 
+import com.user.dto.ErrorResponse;
+import com.user.exceptions.EmailAlreadyExistsException;
+import com.user.exceptions.ExternalServiceException;
+import com.user.exceptions.InvalidSortException;
+import com.user.exceptions.PokemonNotFoundException;
+import com.user.exceptions.UserNotFoundException;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -11,13 +16,6 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-
-import com.user.dto.ErrorResponse;
-import com.user.exceptions.EmailAlreadyExistsException;
-import com.user.exceptions.ExternalServiceException;
-import com.user.exceptions.InvalidSortException;
-import com.user.exceptions.PokemonNotFoundException;
-import com.user.exceptions.UserNotFoundException;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -30,24 +28,33 @@ public class GlobalExceptionHandler {
         if (ex instanceof org.springframework.web.ErrorResponse springError) {
             HttpStatus status = HttpStatus.valueOf(springError.getStatusCode().value());
             return ResponseEntity.status(status)
-                    .body(new ErrorResponse(status.getReasonPhrase(), status.name(), LocalDateTime.now()));
+                    .body(
+                            new ErrorResponse(
+                                    status.getReasonPhrase(), status.name(), LocalDateTime.now()));
         }
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Unexpected error", "INTERNAL_SERVER_ERROR", LocalDateTime.now()));
+                .body(
+                        new ErrorResponse(
+                                "Unexpected error", "INTERNAL_SERVER_ERROR", LocalDateTime.now()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("Malformed request body", "BAD_REQUEST", LocalDateTime.now()));
+                .body(
+                        new ErrorResponse(
+                                "Malformed request body", "BAD_REQUEST", LocalDateTime.now()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
-        String errorMessage = ex.getBindingResult().getFieldErrors().stream()
-                .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
-                .collect(Collectors.joining(", "));
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(
+            MethodArgumentNotValidException ex) {
+        String errorMessage =
+                ex.getBindingResult().getFieldErrors().stream()
+                        .map(fieldError ->
+                                fieldError.getField() + ": " + fieldError.getDefaultMessage())
+                        .collect(Collectors.joining(", "));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(errorMessage, "BAD_REQUEST", LocalDateTime.now()));
     }
@@ -67,7 +74,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleEmailAlreadyExists(EmailAlreadyExistsException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(ex.getMessage(), "EMAIL_ALREADY_EXISTS", LocalDateTime.now()));
+                .body(
+                        new ErrorResponse(
+                                ex.getMessage(), "EMAIL_ALREADY_EXISTS", LocalDateTime.now()));
     }
 
     @ExceptionHandler(PokemonNotFoundException.class)
@@ -80,6 +89,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleExternalService(ExternalServiceException ex) {
         log.error("External service failure", ex);
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(new ErrorResponse(ex.getMessage(), "EXTERNAL_SERVICE_ERROR", LocalDateTime.now()));
+                .body(
+                        new ErrorResponse(
+                                ex.getMessage(), "EXTERNAL_SERVICE_ERROR", LocalDateTime.now()));
     }
 }

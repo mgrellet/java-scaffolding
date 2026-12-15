@@ -13,8 +13,7 @@ import jakarta.persistence.Table;
 @Table(name = "pokemons")
 public class Pokemon {
 
-    public Pokemon() {
-    }
+    public Pokemon() {}
 
     public Pokemon(Integer pokemonId, String name) {
         this.pokemonId = pokemonId;
@@ -34,7 +33,6 @@ public class Pokemon {
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
-
 
     public Long getId() {
         return id;

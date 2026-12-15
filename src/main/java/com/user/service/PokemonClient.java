@@ -1,14 +1,13 @@
 package com.user.service;
 
+import com.user.dto.PokemonDto;
+import com.user.exceptions.ExternalServiceException;
+import com.user.exceptions.PokemonNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-
-import com.user.dto.PokemonDto;
-import com.user.exceptions.ExternalServiceException;
-import com.user.exceptions.PokemonNotFoundException;
 
 /** HTTP client for PokeAPI. */
 @Component
@@ -32,10 +31,7 @@ public class PokemonClient {
 
     private PokemonDto getPokemonFromApi(String param) {
         try {
-            return restClient.get()
-                    .uri(pokemonApiUrl + param)
-                    .retrieve()
-                    .body(PokemonDto.class);
+            return restClient.get().uri(pokemonApiUrl + param).retrieve().body(PokemonDto.class);
         } catch (HttpClientErrorException.NotFound e) {
             throw new PokemonNotFoundException("Pokemon not found: " + param);
         } catch (RestClientException e) {
