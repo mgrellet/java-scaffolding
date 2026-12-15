@@ -1,0 +1,112 @@
+# java-scaffolding
+
+A starting point for quickly spinning up a REST service with **Spring Boot 4 + Java 21 + PostgreSQL**. It ships with a sample CRUD (`users`), an external API integration (PokeAPI), validation, global error handling and Swagger.
+
+## Stack
+
+| Area | Technology |
+| --- | --- |
+| Language / build | Java 21, Maven (wrapper included) |
+| Framework | Spring Boot 4.1.1 (WebMVC, Data JPA) |
+| Database | PostgreSQL 15 (Docker Compose) |
+| HTTP client | WebClient (WebFlux) |
+| Documentation | springdoc-openapi (Swagger UI) |
+
+## Requirements
+
+- JDK 21
+- Docker + Docker Compose
+
+## Quick start
+
+```bash
+# 1. Start Postgres (db: user, port 5432)
+docker compose up -d
+
+# 2. Run the app
+./mvnw spring-boot:run
+```
+
+- API: <http://localhost:8080/api/v1/users>
+- Swagger UI: <http://localhost:8080/swagger-ui.html>
+- OpenAPI JSON: <http://localhost:8080/v3/api-docs>
+
+## Endpoints
+
+| Method | Path | Description | Responses |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/users` | List users | 200 |
+| `GET` | `/api/v1/users/{id}` | Get a user | 200 / 404 |
+| `POST` | `/api/v1/users` | Create a user | 201 / 400 / 409 / 502 |
+| `PUT` | `/api/v1/users/{id}` | Update a user | 200 / 400 / 404 / 409 / 502 |
+| `DELETE` | `/api/v1/users/{id}` | Delete a user | 204 / 404 |
+
+Example:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/users \
+  -H 'Content-Type: application/json' \
+  -d '{"firstName":"John","lastName":"Doe","email":"john.doe@example.com","password":"123456","pokemonIds":[1,4,7]}'
+```
+
+Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Bean validation failed |
+| 400 | `POKEMON_NOT_FOUND` | A given pokemon id does not exist in PokeAPI |
+| 404 | `USER_NOT_FOUND` | The user does not exist |
+| 409 | `EMAIL_ALREADY_EXISTS` | The email is already taken |
+| 502 | `EXTERNAL_SERVICE_ERROR` | PokeAPI failed or timed out |
+| 500 | `INTERNAL_SERVER_ERROR` | Anything unexpected (details are logged, not returned) |
+
+## Project structure
+
+```
+src/main/java/com/user
+├── config/       # OpenAPI, WebClient, CORS
+├── controller/   # REST controllers + GlobalExceptionHandler
+├── dto/          # Request/response records (with validation)
+├── entity/       # JPA entities (User, Pokemon)
+├── exceptions/   # Domain exceptions
+├── mapper/       # Entity <-> DTO
+├── repository/   # Spring Data JPA
+└── service/      # Business logic + PokemonClient (external API)
+```
+
+## Configuration
+
+File: `src/main/resources/application.properties`
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `server.port` | `8080` | HTTP port |
+| `spring.datasource.url` | `jdbc:postgresql://localhost:5432/user` | Database connection |
+| `spring.datasource.username` / `password` | `postgres` / `postgres` | Credentials (development only) |
+| `spring.jpa.hibernate.ddl-auto` | `update` | Auto-generated schema (development only) |
+| `pokeapi.url` | `https://pokeapi.co/api/v2/pokemon/` | PokeAPI base URL |
+
+CORS is enabled for `http://localhost:5173` (see `CorsConfig`), intended for a Vite/React frontend.
+
+## Tests
+
+```bash
+./mvnw test
+```
+
+> Only a `contextLoads` test exists today, and it needs Postgres running. See "Roadmap".
+
+## Using it as a base for a new project
+
+1. Copy the repo and rename `groupId` / `artifactId` in `pom.xml`.
+2. Rename the `com.user` package and `UserApplication`.
+3. Replace `User` / `Pokemon` with your own entities; delete `PokemonClient` if you don't need an external API.
+4. Adjust `application.properties`, `docker-compose.yaml` and `OpenApiConfig`.
+
+## Roadmap
+
+- Integration tests (MockMvc + Testcontainers, HTTP mock for PokeAPI).
+- `dev` / `test` / `prod` profiles and environment variables for secrets.
+- Flyway migrations instead of `ddl-auto=update`.
+- Password hashing (passwords are currently stored in plain text).
+- Dockerfile and CI.
