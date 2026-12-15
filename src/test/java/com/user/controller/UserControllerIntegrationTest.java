@@ -254,6 +254,23 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isNotFound());
     }
 
+    // ---- actuator ----
+
+    @Test
+    void healthEndpointReportsUpWithDatabase() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/health/readiness"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void sensitiveActuatorEndpointsAreNotExposed() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/env")).andExpect(status().isNotFound());
+        mockMvc.perform(MockMvcRequestBuilders.get("/actuator/beans")).andExpect(status().isNotFound());
+    }
+
     // ---- passwords ----
 
     @Test
