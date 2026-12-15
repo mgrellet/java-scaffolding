@@ -35,7 +35,7 @@ docker compose up -d
 
 | Method | Path | Description | Responses |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/users` | List users | 200 |
+| `GET` | `/api/v1/users` | List users (paginated) | 200 / 400 |
 | `GET` | `/api/v1/users/{id}` | Get a user | 200 / 404 |
 | `POST` | `/api/v1/users` | Create a user | 201 / 400 / 409 / 502 |
 | `PUT` | `/api/v1/users/{id}` | Update a user | 200 / 400 / 404 / 409 / 502 |
@@ -49,6 +49,25 @@ curl -X POST http://localhost:8080/api/v1/users \
   -d '{"firstName":"John","lastName":"Doe","email":"john.doe@example.com","password":"123456","pokemonIds":[1,4,7]}'
 ```
 
+### Pagination
+
+`GET /api/v1/users` returns a page instead of a bare array:
+
+```bash
+curl 'http://localhost:8080/api/v1/users?page=0&size=20&sort=email,desc'
+```
+
+```json
+{ "content": [ { "id": 1, "firstName": "John", "...": "..." } ],
+  "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }
+```
+
+| Param | Default | Notes |
+| --- | --- | --- |
+| `page` | `0` | Zero-based |
+| `size` | `20` | Capped at `100` |
+| `sort` | `id` | `id`, `firstName`, `lastName` or `email`, with optional `,asc` / `,desc`. Other fields return 400 |
+
 Passwords are hashed with BCrypt before being stored and are never returned by the API. On `PUT`, send `password` to change it or omit it to keep the current one (6-20 characters).
 
 Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
@@ -57,6 +76,7 @@ Errors are returned as an `ErrorResponse` (`message`, `code`, `timestamp`):
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` | Bean validation failed |
 | 400 | `POKEMON_NOT_FOUND` | A given pokemon id does not exist in PokeAPI |
+| 400 | `INVALID_SORT` | `sort` refers to a field that cannot be sorted by |
 | 404 | `USER_NOT_FOUND` | The user does not exist |
 | 409 | `EMAIL_ALREADY_EXISTS` | The email is already taken |
 | 502 | `EXTERNAL_SERVICE_ERROR` | PokeAPI failed or timed out |

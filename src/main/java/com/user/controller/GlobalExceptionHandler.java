@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import com.user.dto.ErrorResponse;
 import com.user.exceptions.EmailAlreadyExistsException;
 import com.user.exceptions.ExternalServiceException;
+import com.user.exceptions.InvalidSortException;
 import com.user.exceptions.PokemonNotFoundException;
 import com.user.exceptions.UserNotFoundException;
 
@@ -55,6 +56,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUserNotFoundException(UserNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ErrorResponse(ex.getMessage(), "USER_NOT_FOUND", LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(InvalidSortException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSort(InvalidSortException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(ex.getMessage(), "INVALID_SORT", LocalDateTime.now()));
     }
 
     @ExceptionHandler(EmailAlreadyExistsException.class)

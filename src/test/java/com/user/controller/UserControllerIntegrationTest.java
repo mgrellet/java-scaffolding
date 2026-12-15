@@ -64,15 +64,77 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
     // ---- GET /api/v1/users ----
 
     @Test
-    void listReturnsAllUsers() throws Exception {
+    void listReturnsFirstPageWithDefaults() throws Exception {
         createUser("a@example.com", null);
         createUser("b@example.com", null);
 
         mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].email").value("a@example.com"))
-                .andExpect(jsonPath("$[1].email").value("b@example.com"));
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].email").value("a@example.com"))
+                .andExpect(jsonPath("$.content[1].email").value("b@example.com"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void listPaginatesAndReturnsPokemonsOfEachUser() throws Exception {
+        stubPokemon(1, "bulbasaur");
+        stubPokemon(4, "charmander");
+        createUser("a@example.com", "[1]");
+        createUser("b@example.com", "[4]");
+        createUser("c@example.com", null);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?page=0&size=2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].pokemons[0].name").value("bulbasaur"))
+                .andExpect(jsonPath("$.content[1].pokemons[0].name").value("charmander"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?page=1&size=2"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].email").value("c@example.com"))
+                .andExpect(jsonPath("$.content[0].pokemons.length()").value(0));
+    }
+
+    @Test
+    void listCanBeSorted() throws Exception {
+        createUser("a@example.com", null);
+        createUser("b@example.com", null);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?sort=email,desc"))
+                .andExpect(jsonPath("$.content[0].email").value("b@example.com"))
+                .andExpect(jsonPath("$.content[1].email").value("a@example.com"));
+    }
+
+    @Test
+    void listCapsThePageSize() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?size=1000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+    }
+
+    @Test
+    void listRejectsSortingByNonWhitelistedField() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?sort=password"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SORT"));
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?sort=doesNotExist"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listBeyondLastPageReturnsEmptyContent() throws Exception {
+        createUser("a@example.com", null);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users?page=5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     // ---- GET /api/v1/users/{id} ----
@@ -285,7 +347,7 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.password").doesNotExist());
         mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/users"))
-                .andExpect(jsonPath("$[0].password").doesNotExist());
+                .andExpect(jsonPath("$.content[0].password").doesNotExist());
     }
 
     @Test

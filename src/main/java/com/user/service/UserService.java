@@ -1,14 +1,15 @@
 package com.user.service;
 
-import java.util.List;
+import org.springframework.data.domain.Pageable;
 
 import com.user.dto.CreateUserDto;
+import com.user.dto.PageResponse;
 import com.user.dto.UpdateUserDto;
 import com.user.dto.UserDto;
 
 public interface UserService {
 
-    List<UserDto> getAllUsers();
+    PageResponse<UserDto> getAllUsers(Pageable pageable);
     UserDto getUserById(Long id);
     UserDto createUser(CreateUserDto userDto);
     UserDto updateUser(Long id, UpdateUserDto userDto);

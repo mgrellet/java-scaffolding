@@ -2,14 +2,17 @@ package com.user.service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.user.dto.CreateUserDto;
+import com.user.dto.PageResponse;
 import com.user.dto.PokemonDto;
 import com.user.dto.UpdateUserDto;
 import com.user.dto.UserDto;
@@ -18,6 +21,7 @@ import com.user.mapper.PokemonMapper;
 import com.user.mapper.UserMapper;
 import com.user.repository.UserRepository;
 import com.user.exceptions.EmailAlreadyExistsException;
+import com.user.exceptions.InvalidSortException;
 import com.user.exceptions.UserNotFoundException;
 
 @Service
@@ -34,11 +38,18 @@ public class UserServiceImpl implements UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    private static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "email");
+
+
     @Override
-    public List<UserDto> getAllUsers() {
-        List<User> users = userRepository.findAll(Sort.by("id"));
-        List<UserDto> userDtos = users.stream().map(UserMapper::toDto).toList();
-        return userDtos;
+    @Transactional(readOnly = true)
+    public PageResponse<UserDto> getAllUsers(Pageable pageable) {
+        pageable.getSort().forEach(order -> {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new InvalidSortException(order.getProperty());
+            }
+        });
+        return PageResponse.from(userRepository.findAll(pageable).map(UserMapper::toDto));
     }
 
     @Override

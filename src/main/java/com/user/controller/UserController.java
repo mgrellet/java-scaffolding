@@ -4,8 +4,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import com.user.service.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +29,7 @@ import jakarta.validation.Valid;
 
 import com.user.dto.CreateUserDto;
 import com.user.dto.ErrorResponse;
+import com.user.dto.PageResponse;
 import com.user.dto.UpdateUserDto;
 import com.user.dto.UserDto;
 
@@ -42,14 +44,16 @@ public class UserController {
         this.userService = userService;
     }
 
-    @ResponseStatus(HttpStatus.OK)
-    @Operation(summary = "List all users", description = "Returns all users registered.")
-    @ApiResponse(responseCode = "200", description = "List obtained correctly",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = UserDto.class))))
+    @Operation(summary = "List users", description = "Returns a page of users. Use page, size (max 100) and sort "
+            + "(id, firstName, lastName or email), e.g. ?page=0&size=20&sort=email,desc")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Page obtained correctly"),
+        @ApiResponse(responseCode = "400", description = "Invalid sort field", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @GetMapping()
-    public ResponseEntity<List<UserDto>> getAllUsers() {
-        List<UserDto> users = userService.getAllUsers();
-        return ResponseEntity.ok(users);
+    public ResponseEntity<PageResponse<UserDto>> getAllUsers(
+            @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(userService.getAllUsers(pageable));
     }
 
     @ResponseStatus(HttpStatus.OK)
