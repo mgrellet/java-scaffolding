@@ -161,6 +161,22 @@ class UserControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_ERROR"));
     }
 
+    @Test
+    void createReturns502WhenPokeApiIsSlowerThanReadTimeout() throws Exception {
+        // test profile sets spring.http.clients.read-timeout=500ms
+        POKEAPI.stubFor(get(urlPathEqualTo("/api/v2/pokemon/1")).willReturn(aResponse()
+                .withFixedDelay(2000)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":1,\"name\":\"bulbasaur\"}")));
+
+        mockMvc.perform(post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON).content(userJson("a@example.com", "[1]")))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("EXTERNAL_SERVICE_ERROR"));
+
+        assertThat(userRepository.count()).isZero();
+    }
+
     // ---- PUT /api/v1/users/{id} ----
 
     @Test
